@@ -1,0 +1,61 @@
+# Public defaults. Override individual keys in config.local.toml.
+[location]
+# Header, 1–16 characters including spaces.
+name = "14th Street"
+latitude = 40.737826
+longitude = -74.000201
+timezone = "America/New_York"
+country = "US"
+
+[transit]
+feed = "https://api-endpoint.mta.info/Dataservice/mtagtfsfeeds/nyct%2Fgtfs"
+route = "1"
+# Station heading, 1–32 characters including spaces.
+station = "14 St"
+up_stop = "132N"
+down_stop = "132S"
+max_age_seconds = 120
+min_arrival_seconds = 35
+horizon_minutes = 120
+arrivals = 3
+
+[weather]
+enabled = true
+max_age_minutes = 45
+forecast_hours = 8
+forecast_days = 3
+show_chance_from = 25
+primary_unit = "F"
+wind_unit = "mph"
+
+[network]
+connect_seconds = 4
+read_seconds = 8
+transit_attempts = 2
+retry_seconds = 2
+
+[schedule]
+# Run the timer installer again after changing these values.
+minutes = 5
+lead_seconds = 30
+
+[layout]
+font = "fonts/NunitoSans.ttf"
+minimum_font_size = 19
+date_format = "%a, %b %-d"
+clock_24h = false
+update_label = "Next update"
+icon_x = 248
+icon_y = 5
+icon_size = 72
+show_brownstones = true
+up_arrow = "red"
+down_arrow = "black"
+route_color = "red"
+black_threshold = 145
+red_threshold = 128
+
+[panel]
+driver_path = "../e-Paper/RaspberryPi_JetsonNano/python/lib"
+busy_timeout_seconds = 75
+# Physical geometry and waveform commands are specific to HINK-E075A07-A0.

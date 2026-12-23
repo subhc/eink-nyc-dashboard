@@ -1,0 +1,14 @@
+[Unit]
+Description=Weather and transit on HINK e-paper
+Wants=network-online.target time-sync.target
+After=network-online.target time-sync.target
+
+[Service]
+Type=oneshot
+User=%i
+WorkingDirectory=/home/%i/eink-nyc-dashboard
+EnvironmentFile=-/home/%i/.config/eink-nyc-dashboard/weatherkit.env
+ExecStart=/home/%i/eink-nyc-dashboard/.venv/bin/python /home/%i/eink-nyc-dashboard/dashboard.py --display
+TimeoutStartSec=150
+NoNewPrivileges=true
+UMask=0077

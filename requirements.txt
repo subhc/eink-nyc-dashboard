@@ -1,0 +1,5 @@
+Pillow>=10.2
+requests>=2.31
+PyJWT[crypto]>=2.8
+gtfs-realtime-bindings==3.0.0
+protobuf==7.37.1

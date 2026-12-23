@@ -1,0 +1,10 @@
+[Unit]
+Description=Refresh the e-paper dashboard
+
+[Timer]
+OnCalendar=@CALENDAR@
+AccuracySec=100ms
+Unit=eink-nyc-dashboard@%i.service
+
+[Install]
+WantedBy=timers.target
