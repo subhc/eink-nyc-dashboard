@@ -1,12 +1,16 @@
 # Copy to config.local.toml. Only override fields you want to change.
 [location]
 # Header, 1–16 characters including spaces.
-name = "14th Street"
+name = "West Village"
+
+[transit]
+station = "Christopher St"
+extra_routes = ["2"]
 
 [layout]
-icon_size = 60
+icon_size = 92
 clock_24h = false
 
 [schedule]
-minutes = 5
+minutes = 60
 lead_seconds = 30

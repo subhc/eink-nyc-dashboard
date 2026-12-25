@@ -34,12 +34,20 @@ def main() -> None:
             len(weather.days),
         )
     if trains is not None:
+        routes = "/".join(
+            dict.fromkeys([CONFIG["transit"]["route"], *CONFIG["transit"]["extra_routes"]])
+        )
         for direction, predictions in trains.items():
             LOG.info(
                 "%s %s predictions %s",
                 direction,
-                CONFIG["transit"]["route"],
-                [datetime.fromtimestamp(t, ZONE).strftime("%H:%M:%S") for t in predictions],
+                routes,
+                [
+                    f"{t.route}:"
+                    + datetime.fromtimestamp(t.timestamp, ZONE).strftime("%H:%M:%S")
+                    + ("*" if t.scheduled else "")
+                    for t in predictions
+                ],
             )
     black, red = separate(render(now, weather, trains))
     frame = preview(black, red)

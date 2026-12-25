@@ -1,16 +1,18 @@
 # E-Ink NYC Dashboard
 
-**Will it snow before your train arrives?** A Raspberry Pi draws the forecast over a row of brownstones and shows the next three arrivals in each direction on the 1 line at 14 St.
+**Will it snow before your train arrives?** A Raspberry Pi draws the forecast and shows one clock hour of uptown arrivals.
 
-![Christmas morning on 14th Street. Light snow, 29°F, and uptown and downtown 1 train arrivals on a three-color e-paper display.](docs/christmas.png)
+![Christmas morning in West Village. Light snow, 29°F, and uptown 1 and 2 train arrivals on a three-color e-paper display.](docs/christmas.png)
 
 *Christmas morning · 880 × 528 pixels · Screenshot from the renderer with illustrative December 25 readings. The application requests live data on every run.*
 
 [First preview](#first-preview) · [WeatherKit](#add-weatherkit) · [Configure](#configure-the-dashboard) · [Install on a Pi](#install-on-a-pi) · [Troubleshooting](#troubleshooting)
 
-The default location is the 14 St station at Seventh Avenue. Keep personal coordinates and stops in the ignored `config.local.toml`.
+The default location is the Christopher St station at Seventh Avenue South. Keep personal coordinates and stops in the ignored `config.local.toml`.
 
-The red arrow points uptown and the black arrow points downtown. Each time is a predicted arrival, so you can compare it with your watch even between refreshes. **Next update** estimates when the next screen will be ready. A refresh starts 30 seconds before each five-minute boundary and typically finishes a few seconds past it.
+The UV index, Wind and next Sunrise or Sunset align in two columns beside the brownstones. A dash means the UV reading is unavailable.
+
+Read the uptown trains left to right, then down. The panel starts refreshing at 6:59:30 for the 7:00–8:00 hour. Each list includes the opening minute and excludes the next hour. Predictions can change after the snapshot. An asterisk marks published times beyond the live feed or earlier in the hour after a manual refresh; these are scheduled times, not confirmation that a train actually arrived. When an extra route listed in `transit.extra_routes` (such as the `2` running local overnight) stops at the configured platform, both route bullets appear in the header and extra-route arrivals carry a red superscript route number.
 
 ## First preview
 
@@ -63,50 +65,52 @@ nano config.local.toml
 
 **Choose the two names independently.** Set `location.name` for the red title (1–16 characters) and `transit.station` for the station heading (1–32 characters). Spaces count. Use a single line with no leading or trailing spaces. The renderer reduces the font size for wide names and adds an ellipsis if necessary. Changing the title alone keeps your coordinates and stop IDs unchanged.
 
-The last command validates the settings and prints the systemd calendar. For example, this configuration keeps the 14th Street station, switches the forecast to Celsius and uses a smaller weather icon.
+The last command validates the settings and prints the systemd calendar. For example, this configuration keeps the Christopher St station, switches the forecast to Celsius and uses a smaller weather icon.
 
 ```toml
 [location]
-name = "14th Street"
-latitude = 40.737826
-longitude = -74.000201
+name = "West Village"
+latitude = 40.733422
+longitude = -74.002906
 timezone = "America/New_York"
 country = "US"
 
 [transit]
 route = "1"
-station = "14 St"
-up_stop = "132N"
-down_stop = "132S"
+extra_routes = ["2"]
+station = "Christopher St"
+up_stop = "133N"
+down_stop = "133S"
+direction = "Uptown"
 
 [weather]
 primary_unit = "C"
 wind_unit = "km/h"
 
 [layout]
-icon_size = 60
+icon_size = 72
 clock_24h = true
 up_arrow = "red"
 down_arrow = "black"
 
 [schedule]
-minutes = 5
+minutes = 60
 lead_seconds = 30
 ```
 
 | To change | Edit |
 | --- | --- |
 | Neighborhood | Set the name, decimal coordinates, IANA time zone and country. The weather location and subway stops are independent. |
-| Station or line | Use the [MTA feeds and static GTFS](https://www.mta.info/developers) to match the route, feed URL and two platform IDs. The upper row uses `up_stop`. A new station label alone leaves the predictions unchanged. |
-| Train selection | Set `arrivals` from 1 to 3. `min_arrival_seconds` hides trains likely to depart while the panel refreshes. `max_age_seconds` rejects stale feeds. |
+| Station or line | Use the [MTA feeds and static GTFS](https://www.mta.info/developers) to match the primary `route`, optional `extra_routes`, feed URL and two platform IDs. Set `direction` to `"Uptown"` or `"Downtown"` to select one platform. A new station label alone leaves the predictions unchanged. |
+| Train selection | Set `timetable_url = ""` for live predictions only. `max_age_seconds` rejects stale feeds. |
 | Forecast | Choose up to 8 hours and 3 days. Set `show_chance_from` to the minimum hourly precipitation percentage to print. Use `enabled = false` in `[weather]` to skip weather requests. |
-| Artwork | Adjust `icon_x`, `icon_y`, `icon_size` and `show_brownstones`. The 72 px header icon is independent of the smaller forecast icons. Preview changes before refreshing the panel. |
+| Artwork | Adjust `icon_x`, `icon_y`, `icon_size` (default 92 px) and `show_brownstones`. Set `chance_size` for all precipitation percentages (default 17 px). Keep the header icon within x=400–517 and y=0–118. Rain uses a separate 98 px icon (`rain_icon_size`), and `rain_gap` sets the vertical gap below the title for the condition label (default 6 px). Preview changes before refreshing the panel. |
 | Timing | Choose a minute interval of 3 or more that divides 60 evenly. Lead time is 0–59 seconds. **Rerun `./install-timer.sh` after changing either value.** |
 | Network and hardware | Adjust request timeouts and retries in `[network]`. Set the driver folder and BUSY timeout in `[panel]`. The controller commands and geometry target one specific panel. |
 
 ## Install on a Pi
 
-The tested hardware is a **Raspberry Pi Zero 2 W** running Raspberry Pi OS Trixie and a **HINK-E075A07-A0** 7.5-inch black, white and red panel with an SSD1677-compatible driver board. Check the panel code and connector orientation before connecting it. The 800 × 480 model uses a different driver. Connect the raw panel through its compatible controller board with the Pi powered off.
+The tested hardware is a **Raspberry Pi Zero 2 W** running Raspberry Pi OS Trixie, a **Waveshare Universal e-Paper Driver HAT**, and a **HINK-E075A07-A0** 7.5-inch black, white and red panel (880 × 528, SSD1677). Check the panel code and connector orientation before connecting it; the 800 × 480 model uses a different driver. Connect the raw panel through the Waveshare e-Paper Driver HAT with the Pi powered off. If you are buying new hardware, **Waveshare e-ink displays** are recommended for out-of-the-box driver support and simpler setup. This dashboard updates hourly by default; if you want more frequent updates to part of the display (for example, showing the current time) without flashing the entire screen, choose a panel with **partial refresh** support. For an earlier layout designed around 5-minute refreshes (showing the next three uptown and downtown arrivals), see commit [`f4a1d6c`](https://github.com/subhc/eink-nyc-dashboard/tree/f4a1d6c82c8e90fae7307610bdfa66d1d3289ced).
 
 ### 1. Enable SPI and install dependencies
 
@@ -162,7 +166,7 @@ To pause automatic updates, run `sudo systemctl disable --now "eink-nyc-dashboar
 | Weather unavailable | Confirm the key was installed for the same user as the service. Check the Pi clock and WeatherKit access. Terminal previews need the environment loaded in that shell. |
 | Estimates unavailable | Check the feed URL, network and system clock. Stale responses are discarded. “No arrivals listed” means the feed was readable but no train matched the filters. |
 | No display change | Inspect the service log, verify `/dev/spidev0.0`, check the driver path and confirm that only one service owns the display. |
-| Next update looks wrong | Run `.venv/bin/python settings.py` and compare its output with the timer. Reinstall after schedule edits. The timer runs in UTC and the clock displays the chosen local zone. |
+| Refresh time looks wrong | Run `.venv/bin/python settings.py` and compare its output with the timer. Reinstall after schedule edits. The timer runs in UTC and the dashboard displays the chosen local zone. |
 | Screen flashes while updating | This panel uses a full three-color refresh. The BUSY signal typically lasts about 28 seconds. Allow roughly 35 seconds for the entire cycle. |
 
 ## How it works

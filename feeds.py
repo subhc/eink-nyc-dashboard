@@ -12,6 +12,7 @@ import jwt
 import requests
 from google.transit import gtfs_realtime_pb2 as gtfs
 
+import timetable
 from settings import CONFIG, ZONE
 
 PLACE = CONFIG["location"]
@@ -24,7 +25,8 @@ WEATHERKIT = (
 )
 TIMEOUT = (NETWORK["connect_seconds"], NETWORK["read_seconds"])
 LOG = logging.getLogger(__name__)
-PLATFORMS = {TRANSIT["up_stop"]: "Uptown", TRANSIT["down_stop"]: "Downtown"}
+DIRECTION = TRANSIT["direction"]
+PLATFORM = TRANSIT["up_stop" if DIRECTION == "Uptown" else "down_stop"]
 
 
 @dataclass(frozen=True)
@@ -57,49 +59,96 @@ class Weather:
     hours: tuple[Hour, ...]
     days: tuple[Day, ...]
     next_sun: tuple[str, datetime] | None
+    uv_index: int | None = None
 
 
-Arrivals = dict[str, list[int]]
+@dataclass(frozen=True, order=True)
+class Arrival:
+    timestamp: int
+    scheduled: bool = False
+    route: str = TRANSIT["route"]
 
 
-def arrivals(data: bytes, now: float) -> Arrivals:
-    """Select the next distinct trains per platform from a fresh GTFS-RT feed."""
+Arrivals = dict[str, list[Arrival]]
+
+
+def configured_routes() -> list[str]:
+    return list(dict.fromkeys([TRANSIT["route"], *TRANSIT["extra_routes"]]))
+
+
+def hour_window(now: float) -> tuple[int, int]:
+    """Use the clock hour that will be visible after the panel finishes."""
+    target = datetime.fromtimestamp(now + CONFIG["schedule"]["lead_seconds"], ZONE)
+    start = int(target.replace(minute=0, second=0, microsecond=0).timestamp())
+    return start, start + 3600
+
+
+def arrivals(data: bytes, now: float, schedule=None) -> Arrivals:
+    """Collect one direction for a fixed hour, inclusive of its start only."""
     feed = gtfs.FeedMessage.FromString(data)
     if not -60 <= now - feed.header.timestamp <= TRANSIT["max_age_seconds"]:
         raise ValueError("MTA feed timestamp out of range")
-    predictions = {stop: {} for stop in PLATFORMS}
+    routes = configured_routes()
+    allowed = set(routes)
+    predictions = {r: {} for r in routes}
+    known = {r: set() for r in routes}
+    start, end = hour_window(now)
     for entity in feed.entity:
         if entity.is_deleted or not entity.HasField("trip_update"):
             continue
         update = entity.trip_update
         trip = update.trip
-        if trip.route_id != TRANSIT["route"] or trip.schedule_relationship in (
+        if trip.route_id not in allowed:
+            continue
+        if trip.schedule_relationship in (
             gtfs.TripDescriptor.CANCELED,
             gtfs.TripDescriptor.DELETED,
         ):
+            known[trip.route_id].add(trip.trip_id)
             continue
         for stop in update.stop_time_update:
-            if stop.stop_id not in PLATFORMS or stop.schedule_relationship in (
+            if stop.stop_id != PLATFORM:
+                continue
+            known[trip.route_id].add(trip.trip_id)
+            if stop.schedule_relationship in (
                 gtfs.TripUpdate.StopTimeUpdate.SKIPPED,
                 gtfs.TripUpdate.StopTimeUpdate.NO_DATA,
             ):
                 continue
             eta = stop.arrival.time or stop.departure.time
-            # Allow for SPI transfer and the full three-colour refresh.
-            if now + TRANSIT["min_arrival_seconds"] <= eta <= now + TRANSIT["horizon_minutes"] * 60:
-                predictions[stop.stop_id][trip.trip_id or entity.id] = eta
-    return {
-        direction: sorted(predictions[stop].values())[: TRANSIT["arrivals"]]
-        for stop, direction in PLATFORMS.items()
-    }
+            if start <= eta < end:
+                predictions[trip.route_id][trip.trip_id or entity.id] = eta
+    times = []
+    for route_id in routes:
+        live = predictions[route_id]
+        if not live:
+            continue
+        times.extend(Arrival(t, route=route_id) for t in live.values())
+        if schedule:
+            # Fill each active route's tail and any elapsed part of the hour independently.
+            last_live = max(live.values())
+            for stop, eta in timetable.scheduled(
+                schedule, start, end, known[route_id], route=route_id
+            ):
+                if stop == PLATFORM and (eta > last_live or eta < now):
+                    times.append(Arrival(eta, scheduled=True, route=route_id))
+    return {DIRECTION: sorted(times)}
 
 
 def fetch_trains() -> Arrivals | None:
+    schedule = None
+    if TRANSIT["timetable_url"]:
+        try:
+            schedule = timetable.load()
+        except Exception as exc:
+            LOG.warning(
+                "Published schedule unavailable (%s), using live arrivals", type(exc).__name__
+            )
     for attempt in range(NETWORK["transit_attempts"]):
         try:
             response = requests.get(MTA, timeout=TIMEOUT)
             response.raise_for_status()
-            return arrivals(response.content, time.time())
+            return arrivals(response.content, time.time(), schedule)
         except Exception as exc:
             LOG.warning("MTA request failed (%s): %s", type(exc).__name__, exc)
             if attempt + 1 < NETWORK["transit_attempts"]:
@@ -173,6 +222,7 @@ def parse_apple(payload: dict, now: float) -> Weather:
         tuple(upcoming[k] for k in sorted(upcoming)),
         tuple(outlook[k] for k in sorted(outlook)),
         solar[min(solar)] if solar else None,
+        uv_index=current.get("uvIndex"),
     )
 
 

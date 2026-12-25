@@ -1,23 +1,23 @@
 # Public defaults. Override individual keys in config.local.toml.
 [location]
 # Header, 1–16 characters including spaces.
-name = "14th Street"
-latitude = 40.737826
-longitude = -74.000201
+name = "West Village"
+latitude = 40.733422
+longitude = -74.002906
 timezone = "America/New_York"
 country = "US"
 
 [transit]
 feed = "https://api-endpoint.mta.info/Dataservice/mtagtfsfeeds/nyct%2Fgtfs"
 route = "1"
+extra_routes = ["2"]
 # Station heading, 1–32 characters including spaces.
-station = "14 St"
-up_stop = "132N"
-down_stop = "132S"
+station = "Christopher St"
+up_stop = "133N"
+down_stop = "133S"
 max_age_seconds = 120
-min_arrival_seconds = 35
-horizon_minutes = 120
-arrivals = 3
+direction = "Uptown"
+timetable_url = "https://rrgtfsfeeds.s3.amazonaws.com/gtfs_subway.zip"
 
 [weather]
 enabled = true
@@ -36,7 +36,7 @@ retry_seconds = 2
 
 [schedule]
 # Run the timer installer again after changing these values.
-minutes = 5
+minutes = 60
 lead_seconds = 30
 
 [layout]
@@ -44,10 +44,13 @@ font = "fonts/NunitoSans.ttf"
 minimum_font_size = 19
 date_format = "%a, %b %-d"
 clock_24h = false
-update_label = "Next update"
-icon_x = 248
-icon_y = 5
-icon_size = 72
+chance_size = 17
+icon_x = 425
+icon_y = 12
+icon_size = 92
+rain_icon_size = 98
+rain_icon_y = 10
+rain_gap = 6
 show_brownstones = true
 up_arrow = "red"
 down_arrow = "black"
